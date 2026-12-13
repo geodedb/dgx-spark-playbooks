@@ -1,0 +1,9 @@
+# Repository policy gate (gitlab.devnw.com/platform/ci-catalog, rule R11): commit policy and release-tag
+# workflow. Added by the cutover (ENG-7539); product jobs are added by the project owner.
+include:
+  - component: gitlab.devnw.com/platform/ci-catalog/mr-policy@v1.64.2
+    inputs:
+      image: registry.devnw.com/platform/ci-catalog/signing@sha256:405efbbaeddf74d176b399ac470d574eb92e548b2d5481f0897c50c559df798c
+  - project: platform/ci-catalog
+    file: /workflow.yml
+    ref: v1.64.2
