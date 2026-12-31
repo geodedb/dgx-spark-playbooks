@@ -1,0 +1,44 @@
+# SPDX-License-Identifier: Apache-2.0
+include:
+  - component: gitlab.devnw.com/platform/ci-catalog/mr-policy@v1.71.0
+    inputs:
+      image: registry.devnw.com/platform/ci-catalog/signing@sha256:5a0097d01491c6481908c15e9a9480dda9be306fc844ab7abccc2c8cb270ee71
+  - project: platform/ci-catalog
+    file: /workflow.yml
+    ref: v1.71.0
+
+default:
+  tags: [company, linux, amd64]
+
+sonny-profile-check:
+  stage: test
+  image: python:3.13-slim-bookworm@sha256:e7eb637a371cde6969075753238611dfda78dc9eeea4b5790708ebf4f1addee7
+  script:
+    - cd nvidia/sonny-embedding-profile/assets
+    - for file in scripts/*.sh automated-tests/*.sh; do bash -n "$file"; done
+    - python3 -B automated-tests/check_static.py
+
+sonny-profile-compose:
+  stage: test
+  image:
+    name: docker:29-cli@sha256:cc8dfc3346c62e18fef4a763004e6a4a09edbe23c2796b5a531bc416fea27439
+    entrypoint: [""]
+  script:
+    - cd nvidia/sonny-embedding-profile/assets/compose
+    - export SONNY_UID=65532 SONNY_GID=65532 SONNY_STATE=/tmp/sonny-ci-check
+    - docker compose --env-file .env.example -f docker-compose.yml config --quiet
+
+# An approved Linux Spark shell runner can verify physical ARM64 hardware.
+# Only reviewed commits on the default branch may use the host Docker daemon.
+sonny-profile-live:
+  stage: test
+  tags: [spark]
+  resource_group: sonny-embedding-live
+  rules:
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED == "true"'
+      when: manual
+      allow_failure: true
+  script:
+    - export COMPOSE_PROJECT_NAME=sonny-profile-ci SONNY_STATE="$HOME/.local/state/sonny-profile-ci"
+    - trap 'make sonny-embedding-down' EXIT
+    - make sonny-embedding sonny-embedding-smoke

@@ -25,6 +25,22 @@ list: ## List all playbook directories
 # Docker Compose playbooks (up/down/logs pattern)
 # ==============================================================================
 
+# --- Sonny embedding and reranking -------------------------------------------
+SONNY_PROFILE := $(NVIDIA)/sonny-embedding-profile/assets
+.PHONY: sonny-embedding sonny-embedding-down sonny-embedding-static sonny-embedding-smoke
+
+sonny-embedding: ## Start the local embedding and reranking service and wait for warmup
+	"$(SONNY_PROFILE)/scripts/profile.sh" up
+
+sonny-embedding-down: ## Stop the service and keep its private state for reuse
+	"$(SONNY_PROFILE)/scripts/profile.sh" down
+
+sonny-embedding-static: ## Verify model pins and Compose without starting a service
+	"$(SONNY_PROFILE)/automated-tests/test_sonny_embedding_profile.sh" static
+
+sonny-embedding-smoke: ## Check the configuration and exercise the running TLS service
+	"$(SONNY_PROFILE)/automated-tests/test_sonny_embedding_profile.sh" all
+
 # --- txt2kg -------------------------------------------------------------------
 # NOTE: start.sh uses -f which skips the override file containing the aarch64
 # health check fix. We call docker compose directly with the override included.

@@ -1,0 +1,46 @@
+# SPDX-License-Identifier: Apache-2.0
+name: sonny-embedding-profile
+services:
+  sonny-embed:
+    build: ../services/sonny-embed
+    user: "${SONNY_UID:?run scripts/profile.sh}:${SONNY_GID:?run scripts/profile.sh}"
+    environment:
+      SONNY_EMBED_MODEL_REVISION: "${SONNY_EMBED_MODEL_REVISION:?set the pinned embed commit}"
+      SONNY_RERANK_MODEL_REVISION: "${SONNY_RERANK_MODEL_REVISION:?set the pinned rerank commit}"
+    ports:
+      - "127.0.0.1:${SONNY_PORT:-8443}:8443"
+    secrets: [api_token, tls_cert, tls_key]
+    volumes:
+      - type: bind
+        source: ${SONNY_STATE:?set the private state path}/models
+        target: /models
+        read_only: true
+        bind:
+          create_host_path: false
+    read_only: true
+    tmpfs: ["/tmp:rw,nosuid,nodev,noexec,size=16m"]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    pids_limit: 100
+    mem_limit: 3g
+    cpus: 4
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - |
+          import ssl, urllib.request
+          ctx = ssl.create_default_context(cafile="/run/secrets/tls_cert")
+          urllib.request.urlopen("https://127.0.0.1:8443/ready", context=ctx, timeout=3).close()
+      interval: 10s
+      timeout: 5s
+      start_period: 45s
+      retries: 5
+secrets:
+  api_token:
+    file: ${SONNY_STATE:?set the private state path}/api_token
+  tls_cert:
+    file: ${SONNY_STATE:?set the private state path}/tls.crt
+  tls_key:
+    file: ${SONNY_STATE:?set the private state path}/tls.key
